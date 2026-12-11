@@ -31,6 +31,20 @@ static bool check_access(DisasContext *ctx)
 }
 #endif
 
+/*
+ * Xypicasso: HLV/HSV are colour checked against vsctbc and read the colour
+ * table with their own mmu_idx, so tell the check helpers about it.
+ */
+static void gen_xyp_set_mmu_idx(DisasContext *ctx, int mmu_idx)
+{
+#ifdef TARGET_CHERI_RISCV_RVY
+    if (ctx->cfg_ptr->ext_xypicasso) {
+        tcg_gen_st_i32(tcg_constant_i32(mmu_idx), cpu_env,
+                       offsetof(CPURISCVState, xyp_mmu_idx));
+    }
+#endif
+}
+
 static bool do_hlv(DisasContext *ctx, arg_r2 *a, MemOp mop)
 {
 #ifdef CONFIG_USER_ONLY
@@ -38,10 +52,14 @@ static bool do_hlv(DisasContext *ctx, arg_r2 *a, MemOp mop)
 #else
     if (check_access(ctx)) {
         int mem_idx = ctx->mem_idx | TB_FLAGS_PRIV_HYP_ACCESS_MASK;
+        gen_xyp_set_mmu_idx(ctx, mem_idx);
 #ifdef TARGET_CHERI
-        if (ctx->capmode)
-            return gen_cap_load_mem_idx(ctx, a->rd, a->rs1, 0,
+        if (ctx->capmode) {
+            bool ok = gen_cap_load_mem_idx(ctx, a->rd, a->rs1, 0,
                 mem_idx, mop);
+            gen_xyp_set_mmu_idx(ctx, -1);
+            return ok;
+        }
 #endif
 
         TCGv dest = dest_gpr(ctx, a->rd);
@@ -49,6 +67,7 @@ static bool do_hlv(DisasContext *ctx, arg_r2 *a, MemOp mop)
         gen_ddc_interposed_ld_tl(ctx, dest, /* Update addr in-place */ NULL,
             addr, mem_idx, mop);
         gen_set_gpr(ctx, a->rd, dest);
+        gen_xyp_set_mmu_idx(ctx, -1);
     }
     return true;
 #endif
@@ -91,16 +110,22 @@ static bool do_hsv(DisasContext *ctx, arg_r2_s *a, MemOp mop)
 #else
     if (check_access(ctx)) {
         int mem_idx = ctx->mem_idx | TB_FLAGS_PRIV_HYP_ACCESS_MASK;
+        gen_xyp_set_mmu_idx(ctx, mem_idx);
 #ifdef TARGET_CHERI
-        if (ctx->capmode)
-            return gen_cap_store_mem_idx(ctx, a->rs1, a->rs2, 0, mem_idx, mop);
+        if (ctx->capmode) {
+            bool ok = gen_cap_store_mem_idx(ctx, a->rs1, a->rs2, 0, mem_idx,
+                                            mop);
+            gen_xyp_set_mmu_idx(ctx, -1);
+            return ok;
+        }
 #endif
-        
+
         TCGv addr = get_gpr(ctx, a->rs1, EXT_NONE);
         TCGv data = get_gpr(ctx, a->rs2, EXT_NONE);
 
         gen_ddc_interposed_st_tl(ctx, data, /* Update addr in-place */ NULL,
             addr, mem_idx, mop);
+        gen_xyp_set_mmu_idx(ctx, -1);
     }
     return true;
 #endif

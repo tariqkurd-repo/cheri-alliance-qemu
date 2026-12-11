@@ -179,6 +179,10 @@ cheri_cpu_get_tb_cpu_state(CPUArchState *env, const cap_register_t *pcc,
             *cheri_flags |= TB_FLAG_CHERI_DDC_CURSOR_ZERO;
         if (cap_get_top_full(ddc) == CAP_MAX_TOP)
             *cheri_flags |= TB_FLAG_CHERI_DDC_TOP_MAX;
+#ifdef TARGET_CHERI_RISCV_RVY
+        if (unlikely(env->xypicasso) && cap_get_col(ddc) != 0)
+            *cheri_flags |= TB_FLAG_CHERI_DDC_COLOURED;
+#endif
     }
 }
 

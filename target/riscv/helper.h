@@ -88,6 +88,7 @@ DEF_HELPER_4(ypermc, void, env, i32, i32, tl)
 DEF_HELPER_4(yhiw, void, env, i32, tl, tl)
 DEF_HELPER_4(yunseals, void, env, i32, i32, i32)
 DEF_HELPER_2(ycolr, tl, env, i32)
+DEF_HELPER_2(ddc_colour_check, void, env, i32)
 DEF_HELPER_4(ycolw, void, env, i32, i32, tl)
 #endif
 #endif

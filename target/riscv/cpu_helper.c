@@ -1933,6 +1933,10 @@ void riscv_cpu_do_interrupt(CPUState *cs)
      */
     bool async = !!(cs->exception_index & RISCV_EXCP_INT_FLAG);
     target_ulong cause = cs->exception_index & RISCV_EXCP_INT_MASK;
+#ifdef TARGET_CHERI_RISCV_RVY
+    /* An HLV/HSV that trapped did not reset its colour check mmu_idx. */
+    env->xyp_mmu_idx = -1;
+#endif
     uint64_t deleg = async ? env->mideleg : env->medeleg;
     target_ulong tval = 0;
     target_ulong htval = 0;

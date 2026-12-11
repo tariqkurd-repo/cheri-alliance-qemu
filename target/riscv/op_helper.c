@@ -276,6 +276,13 @@ void helper_cbo_zero_cap(CPURISCVState *env, uint32_t addr_reg)
     if (!cap_is_in_bounds(auth_cap, address, cbozlen)) {
         raise_cheri_exception_wnr(env, CapEx_LengthViolation, auth_reg, true);
     }
+#ifdef TARGET_CHERI_RISCV_RVY
+    /* CBOs are colour checked like stores. */
+    if (env->xypicasso) {
+        riscv_xypicasso_colour_check(env, auth_cap, true,
+                                     _host_return_address);
+    }
+#endif
 
     do_cbo_zero(env, address, _host_return_address);
 }
@@ -385,6 +392,12 @@ void helper_cbo_clean_flush_cap(CPURISCVState *env, uint32_t addr_reg)
         (cap_get_base(auth_cap) >= (cap_length_t)address + cbomlen)) {
         raise_cheri_exception_wnr(env, CapEx_LengthViolation, auth_reg, true);
     }
+#ifdef TARGET_CHERI_RISCV_RVY
+    if (env->xypicasso) {
+        riscv_xypicasso_colour_check(env, auth_cap, true,
+                                     _host_return_address);
+    }
+#endif
     check_zicbom_access(env, address, _host_return_address);
     /* We don't emulate the cache-hierarchy, so we're done. */
 }
@@ -444,6 +457,12 @@ void helper_cbo_inval_cap(CPURISCVState *env, uint32_t addr_reg)
     if ((cap_get_top_full(auth_cap) <= address) ||
         (cap_get_base(auth_cap) >= (cap_length_t)address + cbomlen)) {
         raise_cheri_exception_wnr(env, CapEx_LengthViolation, auth_reg, true);
+    }
+#endif
+#ifdef TARGET_CHERI_RISCV_RVY
+    if (env->xypicasso) {
+        riscv_xypicasso_colour_check(env, auth_cap, true,
+                                     _host_return_address);
     }
 #endif
     check_zicbom_access(env, address, _host_return_address);

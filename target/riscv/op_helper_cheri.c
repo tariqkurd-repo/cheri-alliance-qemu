@@ -43,6 +43,7 @@
 #include "exec/helper-proto.h"
 #include "cheri-helper-utils.h"
 #include "cheri_tagmem.h"
+#include "tcg/tcg-ldst.h"
 #ifndef TARGET_CHERI
 #error TARGET_CHERI must be set
 #endif
@@ -652,6 +653,81 @@ void HELPER(ybld)(CPUArchState *env, uint32_t cd, uint32_t cs1, uint32_t cs2)
 bool riscv_xypicasso_enabled(CPUArchState *env)
 {
     return env->xypicasso;
+}
+
+/*
+ * Whether an access with this mmu_idx uses V=1 (and so vsctbc): HLV/HSV,
+ * M-mode with MPRV=1, MPV=1 and MPP!=M, or executing with V=1.
+ */
+static bool xypicasso_access_is_virt(CPUArchState *env, int mmu_idx)
+{
+    if (riscv_cpu_two_stage_lookup(mmu_idx) || riscv_cpu_virt_enabled(env)) {
+        return true;
+    }
+    return (mmu_idx & 3) == PRV_M && riscv_has_ext(env, RVH) &&
+           get_field(env->mstatus, MSTATUS_MPRV) &&
+           get_field(env->mstatus, MSTATUS_MPP) != PRV_M &&
+           get_field(env->mstatus, MSTATUS_MPV);
+}
+
+static G_NORETURN void xypicasso_colour_fault(CPUArchState *env, bool wnr,
+                                              target_ulong byte_addr, bool virt,
+                                              uintptr_t retpc)
+{
+    env->badaddr = byte_addr;
+    env->two_stage_lookup = virt;
+    riscv_raise_exception(env,
+                          wnr ? RISCV_EXCP_CHERI_STORE_COLOUR
+                              : RISCV_EXCP_CHERI_LOAD_COLOUR,
+                          retpc);
+}
+
+/*
+ * Xypicasso colour check for an explicit access authorised by @auth (which
+ * has already passed its CHERI checks).  @wnr selects the store/AMO cause.
+ * The colour enable bit address is Xctbc.address * 8 + col, and bit
+ * (col % 8) of the byte at Xctbc.address + col / 8 is the enable (LSB
+ * first).  Faults on the colour table read are reported as loads at the
+ * colour enable byte address by the normal TLB fill.
+ */
+void riscv_xypicasso_colour_check(CPUArchState *env,
+                                  const cap_register_t *auth, bool wnr,
+                                  uintptr_t retpc)
+{
+    target_ulong col = cap_get_col(auth);
+    if (col == 0) {
+        return;
+    }
+    int mmu_idx = env->xyp_mmu_idx >= 0 ? env->xyp_mmu_idx
+                                        : cpu_mmu_index(env, false);
+    bool virt = xypicasso_access_is_virt(env, mmu_idx);
+    const cap_register_t *ctbc = virt ? &env->vsctbc : &env->mctbc;
+    target_ulong byte_addr = cap_get_cursor(ctbc) + (col >> 3);
+
+    /* Priority step 2: Xctbc invalid/sealed/no R, or out of bounds. */
+    if (!ctbc->cr_tag || !cap_is_unsealed(ctbc) ||
+        !cap_check_integrity(env, ctbc) ||
+        !cap_has_perms(ctbc, CAP_PERM_LOAD) ||
+        !cap_is_in_bounds(ctbc, byte_addr, 1)) {
+        xypicasso_colour_fault(env, wnr, byte_addr, virt, retpc);
+    }
+    /*
+     * Step 3: the implicit read of the colour table.  This does not use the
+     * cpu_ld*() API so that it is not logged as an explicit access.  Page,
+     * guest-page and access faults are raised as load faults with tval set
+     * to byte_addr.
+     */
+    uint8_t enables = helper_ret_ldub_mmu(
+        env, byte_addr, make_memop_idx(MO_UB, mmu_idx), retpc);
+    /* Step 4: the colour is not enabled. */
+    if (!((enables >> (col & 7)) & 1)) {
+        xypicasso_colour_fault(env, wnr, byte_addr, virt, retpc);
+    }
+}
+
+void HELPER(ddc_colour_check)(CPUArchState *env, uint32_t wnr)
+{
+    riscv_xypicasso_colour_check(env, cheri_get_ddc(env), wnr != 0, GETPC());
 }
 
 target_ulong HELPER(ycolr)(CPUArchState *env, uint32_t cs1)

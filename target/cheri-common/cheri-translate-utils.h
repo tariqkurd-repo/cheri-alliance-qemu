@@ -308,6 +308,13 @@ static inline void _generate_special_checked_ptr(
         tcg_temp_free(tmp2);
 #endif
     }
+#ifdef TARGET_CHERI_RISCV_RVY
+    /* Xypicasso: colour check for accesses authorised by a coloured DDC. */
+    if (use_ddc && have_cheri_tb_flags(ctx, TB_FLAG_CHERI_DDC_COLOURED)) {
+        gen_helper_ddc_colour_check(
+            cpu_env, tcg_constant_i32((req_perms & CAP_PERM_STORE) != 0));
+    }
+#endif
     // PCC/DDC has been checked now and checked_addr can be used directly.
 }
 static inline void

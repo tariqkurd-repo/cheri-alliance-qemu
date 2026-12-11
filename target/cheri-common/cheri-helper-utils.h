@@ -382,7 +382,17 @@ static inline QEMU_ALWAYS_INLINE target_ulong cap_check_common_reg(
             addr, cap_get_base(cbp), cap_get_top(cbp));
         raise_cheri_exception_addr_wnr(env, CapEx_LengthViolation, cb, addr,
                                        wnr);
-    } else if (alignment_required &&
+    }
+#ifdef TARGET_CHERI_RISCV_RVY
+    /*
+     * Xypicasso colour check: after the CHERI checks on the access and
+     * before the standard checks (alignment, translation, PMP...).
+     */
+    if (unlikely(env->xypicasso)) {
+        riscv_xypicasso_colour_check(env, cbp, wnr, _host_return_address);
+    }
+#endif
+    if (alignment_required &&
                !QEMU_IS_ALIGNED_P2(addr, alignment_required)) {
         if (unaligned_handler) {
             unaligned_handler(env, addr, _host_return_address);

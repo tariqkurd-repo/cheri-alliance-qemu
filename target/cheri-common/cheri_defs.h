@@ -228,6 +228,8 @@ typedef enum CheriTbFlags {
     TB_FLAG_CHERI_PCC_FULL_AS =
         TB_FLAG_CHERI_PCC_BASE_ZERO | TB_FLAG_CHERI_PCC_TOP_MAX,
     TB_FLAG_CHERI_PCC_READABLE = (1 << 9),
+    /* RVY Xypicasso: DDC has a non-zero COL field (colour check needed) */
+    TB_FLAG_CHERI_DDC_COLOURED = (1 << 10),
 
     /* Useful for CHERI-specific flags on various platforms if the normal flags
        overflowed */

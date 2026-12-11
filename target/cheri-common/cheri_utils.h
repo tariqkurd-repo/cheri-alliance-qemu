@@ -268,6 +268,9 @@ static inline bool cap_set_exec_mode(cap_register_t *c, CheriExecMode mode)
 #define CAP_XYP_COL_MASK                                                       \
     (CAP_CC(FIELD_RESERVED1_MASK64) | CAP_CC(FIELD_RESERVED0_MASK64))
 bool riscv_xypicasso_enabled(CPUArchState *env);
+void riscv_xypicasso_colour_check(CPUArchState *env,
+                                  const cap_register_t *auth, bool wnr,
+                                  uintptr_t retpc);
 
 static inline target_ulong cap_get_col(const cap_register_t *c)
 {
