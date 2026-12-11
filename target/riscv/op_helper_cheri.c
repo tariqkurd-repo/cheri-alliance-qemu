@@ -584,6 +584,12 @@ target_ulong HELPER(scss)(CPUArchState *env, uint32_t cs1, uint32_t cs2)
         return 0;
     }
 
+#ifdef TARGET_CHERI_RISCV_RVY
+    /* Xypicasso: the capability subset also requires equal colours. */
+    if (cap_get_col(cs1p) != cap_get_col(cs2p)) {
+        return 0;
+    }
+#endif
     return cap_is_subset(cs1p, cs2p) ? 1 : 0;
 }
 
@@ -620,7 +626,9 @@ void HELPER(yunseals)(CPUArchState *env, uint32_t cd,
     if (auth->cr_tag && cap_check_integrity(env, auth) &&
         cap_is_unsealed(auth) && input->cr_tag &&
         cap_check_integrity(env, input) && !cap_is_unsealed(input) &&
-        cap_is_subset(auth, &result)) {
+        cap_is_subset(auth, &result) &&
+        /* Xypicasso: colours must match; rd.col comes from rs2. */
+        cap_get_col(auth) == cap_get_col(input)) {
         /*
          * The spec says "Set rd.tag=1 if ...", but since one of the conditions
          * is rs2.tag == 1, this is a no-op and we just assert.
@@ -641,7 +649,12 @@ void HELPER(ybld)(CPUArchState *env, uint32_t cd, uint32_t cs1, uint32_t cs2)
 
     if (auth->cr_tag && cap_check_integrity(env, auth) &&
         cap_is_unsealed(auth) && cap_check_integrity(env, input) &&
-        cap_is_subset_ignoring_tag(auth, input)) {
+        cap_is_subset_ignoring_tag(auth, input)
+#ifdef TARGET_CHERI_RISCV_RVY
+        /* Xypicasso: colours must match; rd.col comes from rs2. */
+        && cap_get_col(auth) == cap_get_col(input)
+#endif
+        ) {
         result.cr_tag = true;
     } else {
         result.cr_tag = false;
