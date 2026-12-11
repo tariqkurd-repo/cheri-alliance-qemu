@@ -647,3 +647,10 @@ void HELPER(ybld)(CPUArchState *env, uint32_t cd, uint32_t cs1, uint32_t cs2)
     }
     update_capreg(env, cd, &result);
 }
+
+#ifdef TARGET_CHERI_RISCV_RVY
+bool riscv_xypicasso_enabled(CPUArchState *env)
+{
+    return env->xypicasso;
+}
+#endif

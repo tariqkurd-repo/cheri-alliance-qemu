@@ -728,7 +728,7 @@ void CHERI_HELPER_IMPL(cbuildcap(CPUArchState *env, uint32_t cd, uint32_t cb,
         raise_cheri_exception_or_invalidate(env, CapEx_UserDefViolation, cb);
     } else if (cap_has_invalid_perms_encoding(env, ctp)) {
         raise_cheri_exception_or_invalidate(env, CapEx_UserDefViolation, ct);
-    } else if (cap_has_reserved_bits_set(ctp)) {
+    } else if (cap_has_reserved_bits_set(env, ctp)) {
         raise_cheri_exception_or_invalidate(env, CapEx_LengthViolation, ct);
     }
 
@@ -737,7 +737,7 @@ void CHERI_HELPER_IMPL(cbuildcap(CPUArchState *env, uint32_t cd, uint32_t cb,
     } else {
         /* Check if the capability bounds are canonical by deriving. */
         cap_register_t derived = *cbp;
-        assert(!cap_has_reserved_bits_set(&derived));
+        assert(!cap_has_reserved_bits_set(env, &derived));
         if (!cap_is_unsealed(&derived)) {
             derived.cr_tag = 0;
         }

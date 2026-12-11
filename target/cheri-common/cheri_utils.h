@@ -35,6 +35,7 @@
 #include "qemu/osdep.h"
 #include "qemu/error-report.h"
 
+#include "qemu/bitops.h"
 #include "cheri_defs.h"
 
 #ifdef TARGET_CHERI
@@ -258,9 +259,47 @@ static inline bool cap_set_exec_mode(cap_register_t *c, CheriExecMode mode)
 }
 #endif
 
-static inline bool cap_has_reserved_bits_set(const cap_register_t *c)
+#ifdef TARGET_CHERI_RISCV_RVY
+/*
+ * Xypicasso: the 22-bit COL field is the RV64Y reserved metadata bits
+ * {[59:53],[42:28]} (RESERVED1 then RESERVED0) concatenated in that order.
+ */
+#define CAP_XYP_COLBITS 22
+#define CAP_XYP_COL_MASK                                                       \
+    (CAP_CC(FIELD_RESERVED1_MASK64) | CAP_CC(FIELD_RESERVED0_MASK64))
+bool riscv_xypicasso_enabled(CPUArchState *env);
+
+static inline target_ulong cap_get_col(const cap_register_t *c)
 {
-    return CAP_cc(get_reserved)(c) != 0;
+    target_ulong hi = extract64(c->cr_pesbt, CAP_CC(FIELD_RESERVED1_START),
+                                CAP_CC(FIELD_RESERVED1_SIZE));
+    target_ulong lo = extract64(c->cr_pesbt, CAP_CC(FIELD_RESERVED0_START),
+                                CAP_CC(FIELD_RESERVED0_SIZE));
+    return (hi << CAP_CC(FIELD_RESERVED0_SIZE)) | lo;
+}
+
+static inline void cap_set_col(cap_register_t *c, target_ulong col)
+{
+    c->cr_pesbt = deposit64(c->cr_pesbt, CAP_CC(FIELD_RESERVED0_START),
+                            CAP_CC(FIELD_RESERVED0_SIZE), col);
+    c->cr_pesbt = deposit64(c->cr_pesbt, CAP_CC(FIELD_RESERVED1_START),
+                            CAP_CC(FIELD_RESERVED1_SIZE),
+                            col >> CAP_CC(FIELD_RESERVED0_SIZE));
+}
+#endif
+
+static inline bool cap_has_reserved_bits_set(CPUArchState *env,
+                                             const cap_register_t *c)
+{
+    target_ulong reserved = CAP_cc(get_reserved)(c);
+#ifdef TARGET_CHERI_RISCV_RVY
+    /* With Xypicasso the reserved bits are the COL field. */
+    if (unlikely(reserved & CAP_XYP_COL_MASK) &&
+        riscv_xypicasso_enabled(env)) {
+        reserved &= ~(target_ulong)CAP_XYP_COL_MASK;
+    }
+#endif
+    return reserved != 0;
 }
 
 /**
@@ -288,7 +327,7 @@ static inline bool cap_check_integrity(CPUArchState *env,
                                        const cap_register_t *cap)
 {
     return cap->cr_bounds_valid &&
-           !cap_has_reserved_bits_set(cap) &&
+           !cap_has_reserved_bits_set(env, cap) &&
            !cap_has_invalid_perms_encoding(env, cap);
 }
 

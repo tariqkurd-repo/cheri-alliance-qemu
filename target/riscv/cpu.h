@@ -371,6 +371,18 @@ struct CPUArchState {
     cap_register_t vstidc;
     cap_register_t stidc_hs;
 #endif
+#ifdef TARGET_CHERI_RISCV_RVY
+    /* Xypicasso: copy of cfg.ext_xypicasso for use from CHERI common code. */
+    bool xypicasso;
+    /* Xypicasso colour table base capabilities (sctbc is a view of mctbc). */
+    cap_register_t mctbc;
+    cap_register_t vsctbc;
+    /*
+     * Xypicasso: mmu_idx override for the colour check of the access in
+     * progress (HLV/HSV), or -1 to use the current mmu_idx.
+     */
+    int xyp_mmu_idx;
+#endif
 
 #ifdef TARGET_CHERI_RISCV_V9
     /* V9-only special capability registers */
@@ -606,6 +618,8 @@ struct RISCVCPUConfig {
 #ifdef TARGET_CHERI_RISCV_RVY
     /* Raise illegal instruction for the reserved BEQ/BNE rs1 <= rs2 forms. */
     bool rvy_strict_branches;
+    /* Codasip Xypicasso (colours) + Zyfencervk (YFENCE.RVK), RV64Y only. */
+    bool ext_xypicasso;
 #endif
 #endif
 #endif

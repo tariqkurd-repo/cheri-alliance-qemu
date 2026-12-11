@@ -695,6 +695,12 @@ static void riscv_cpu_reset(DeviceState *dev)
     env->stidc = make_null_capability(env);
     env->vstidc = make_null_capability(env);
     env->mtidc = make_null_capability(env);
+#ifdef TARGET_CHERI_RISCV_RVY
+    env->mctbc = make_null_capability(env);
+    env->vsctbc = make_null_capability(env);
+    env->xyp_mmu_idx = -1;
+    env->xypicasso = env_archcpu(env)->cfg.ext_xypicasso;
+#endif
 #ifdef TARGET_CHERI_RISCV_V9
     env->mtdc = make_null_capability(env);
     env->stdc = make_null_capability(env);
@@ -1075,6 +1081,15 @@ static void riscv_cpu_realize(DeviceState *dev, Error **errp)
 #endif
         /* When Zylg is enabled we have 1 level bits (local/global). */
         cpu->cfg.lvbits = (uint8_t)cpu->cfg.ext_zylg;
+#ifdef TARGET_CHERI_RISCV_RVY
+#ifdef TARGET_RISCV32
+        if (cpu->cfg.ext_xypicasso) {
+            error_setg(errp, "xypicasso is only supported for RV64Y");
+            return;
+        }
+#endif
+        env->xypicasso = cpu->cfg.ext_xypicasso;
+#endif
 #endif
     }
 #endif
@@ -1218,6 +1233,8 @@ static Property riscv_cpu_extensions[] = {
     DEFINE_PROP_BOOL("Svyrg", RISCVCPU, cfg.ext_svyrg, false),
     DEFINE_PROP_BOOL("x-rvy-strict-branches", RISCVCPU,
                      cfg.rvy_strict_branches, false),
+    /* Codasip Xypicasso colours + Zyfencervk; off by default (RV64Y only). */
+    DEFINE_PROP_BOOL("xypicasso", RISCVCPU, cfg.ext_xypicasso, false),
 #elif defined(TARGET_CHERI_RISCV_STD_093)
     DEFINE_PROP_UINT8("cheri_levels", RISCVCPU, cfg._compat_cheri_levels, 0),
     DEFINE_PROP_BOOL("cheri_pte", RISCVCPU, cfg.ext_svyrg, false),
