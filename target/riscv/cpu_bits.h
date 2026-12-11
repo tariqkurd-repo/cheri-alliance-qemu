@@ -389,6 +389,11 @@
 #define CSR_UTIDC           0x07f
 #endif
 
+/* Codasip Xypicasso colour table base capabilities */
+#define CSR_MCTBC           0x7ea
+#define CSR_SCTBC           0x5ea
+#define CSR_VSCTBC          0x6ea
+
 #ifdef TARGET_CHERI_RISCV_V9
 /* Fake CSR numbers for the legacy *TDC registers */
 #define CSR_MTDC  0xBFF /* last M-mode custom read-write index */
@@ -761,6 +766,9 @@ typedef enum RISCVException {
     RISCV_EXCP_CHERI_STORE = 34,
     RISCV_EXCP_LOAD_CAP_PAGE_FAULT = 35,
     RISCV_EXCP_STORE_AMO_CAP_PAGE_FAULT = 36,
+    /* Codasip Xypicasso colour faults (custom-use cause numbers). */
+    RISCV_EXCP_CHERI_LOAD_COLOUR = 26,
+    RISCV_EXCP_CHERI_STORE_COLOUR = 27,
 /*
  * A missing ASR permission is reported as an illegal instruction.
  */

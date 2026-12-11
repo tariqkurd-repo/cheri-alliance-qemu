@@ -1974,6 +1974,14 @@ void riscv_cpu_do_interrupt(CPUState *cs)
             write_gva = env->two_stage_lookup;
             tval = env->badaddr;
             break;
+#if defined(TARGET_CHERI_RISCV_RVY)
+        case RISCV_EXCP_CHERI_LOAD_COLOUR:
+        case RISCV_EXCP_CHERI_STORE_COLOUR:
+            /* tval is the colour enable byte address (a VA). */
+            write_gva = env->two_stage_lookup;
+            tval = env->badaddr;
+            break;
+#endif
         case RISCV_EXCP_ILLEGAL_INST:
         case RISCV_EXCP_VIRT_INSTRUCTION_FAULT:
             tval = env->bins;

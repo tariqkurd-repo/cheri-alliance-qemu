@@ -289,6 +289,27 @@ static const VMStateDescription vmstate_envcfg = {
     }
 };
 
+#ifdef TARGET_CHERI_RISCV_RVY
+static bool xypicasso_needed(void *opaque)
+{
+    RISCVCPU *cpu = opaque;
+
+    return cpu->cfg.ext_xypicasso;
+}
+
+static const VMStateDescription vmstate_xypicasso = {
+    .name = "cpu/xypicasso",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .needed = xypicasso_needed,
+    .fields = (VMStateField[]) {
+        VMSTATE_CAP(env.mctbc, RISCVCPU),
+        VMSTATE_CAP(env.vsctbc, RISCVCPU),
+        VMSTATE_END_OF_LIST()
+    }
+};
+#endif
+
 static bool pmu_needed(void *opaque)
 {
     RISCVCPU *cpu = opaque;
@@ -393,6 +414,9 @@ const VMStateDescription vmstate_riscv_cpu = {
 #endif
         &vmstate_kvmtimer,
         &vmstate_envcfg,
+#ifdef TARGET_CHERI_RISCV_RVY
+        &vmstate_xypicasso,
+#endif
         &vmstate_debug,
         NULL
     }

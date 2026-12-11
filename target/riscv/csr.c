@@ -362,6 +362,25 @@ static int aia_smode32(CPURISCVState *env, int csrno)
     return smode32(env, csrno);
 }
 
+#ifdef TARGET_CHERI_RISCV_RVY
+static RISCVException hmode(CPURISCVState *env, int csrno);
+/* Xypicasso colour table base capability CSRs */
+static RISCVException xypicasso_csr(CPURISCVState *env, int csrno)
+{
+    if (!env->xypicasso) {
+        return RISCV_EXCP_ILLEGAL_INST;
+    }
+    switch (csrno) {
+    case CSR_SCTBC:
+        return smode(env, csrno);
+    case CSR_VSCTBC:
+        return hmode(env, csrno);
+    default:
+        return RISCV_EXCP_NONE;
+    }
+}
+#endif
+
 static RISCVException hmode(CPURISCVState *env, int csrno)
 {
     if (riscv_has_ext(env, RVS) &&
@@ -929,6 +948,17 @@ static const uint64_t vs_delegable_excps = DELEGABLE_EXCPS &
       (1ULL << (RISCV_EXCP_LOAD_GUEST_ACCESS_FAULT)) |
       (1ULL << (RISCV_EXCP_VIRT_INSTRUCTION_FAULT)) |
       (1ULL << (RISCV_EXCP_STORE_GUEST_AMO_ACCESS_FAULT)));
+/* Xypicasso colour faults are delegable when the extension is enabled. */
+static inline uint64_t xypicasso_delegable_excps(CPURISCVState *env)
+{
+#ifdef TARGET_CHERI_RISCV_RVY
+    if (env->xypicasso) {
+        return (1ULL << RISCV_EXCP_CHERI_LOAD_COLOUR) |
+               (1ULL << RISCV_EXCP_CHERI_STORE_COLOUR);
+    }
+#endif
+    return 0;
+}
 static const target_ulong sstatus_v1_10_mask = SSTATUS_SIE | SSTATUS_SPIE |
     SSTATUS_UIE | SSTATUS_UPIE | SSTATUS_SPP | SSTATUS_FS | SSTATUS_XS |
     SSTATUS_SUM | SSTATUS_MXR | SSTATUS_VS
@@ -1327,7 +1357,8 @@ static RISCVException read_medeleg(CPURISCVState *env, int csrno,
 static RISCVException write_medeleg(CPURISCVState *env, int csrno,
                                     target_ulong val)
 {
-    env->medeleg = (env->medeleg & ~DELEGABLE_EXCPS) | (val & DELEGABLE_EXCPS);
+    uint64_t mask = DELEGABLE_EXCPS | xypicasso_delegable_excps(env);
+    env->medeleg = (env->medeleg & ~mask) | (val & mask);
     return RISCV_EXCP_NONE;
 }
 
@@ -2557,7 +2588,7 @@ static RISCVException read_hedeleg(CPURISCVState *env, int csrno,
 static RISCVException write_hedeleg(CPURISCVState *env, int csrno,
                                     target_ulong val)
 {
-    env->hedeleg = val & vs_delegable_excps;
+    env->hedeleg = val & (vs_delegable_excps | xypicasso_delegable_excps(env));
     return RISCV_EXCP_NONE;
 }
 
@@ -3464,6 +3495,15 @@ cap_register_t *get_cap_csr(CPUArchState *env, uint32_t index)
         return &env->utidc;
     case CSR_VSTIDC:
         return &env->vstidc;
+#ifdef TARGET_CHERI_RISCV_RVY
+    case CSR_MCTBC:
+        return &env->mctbc;
+    case CSR_SCTBC:
+        /* sctbc is a view of mctbc, or of vsctbc when V=1. */
+        return riscv_cpu_virt_enabled(env) ? &env->vsctbc : &env->mctbc;
+    case CSR_VSCTBC:
+        return &env->vsctbc;
+#endif
     case CSR_VSSCRATCHC:
         return &env->vsscratchc;
     case CSR_VSEPCC:
@@ -4127,6 +4167,52 @@ RISCVException riscv_csrrw_debug(CPURISCVState *env, int csrno,
 }
 
 /* Control and Status Register function table */
+#ifdef TARGET_CHERI_RISCV_RVY
+/* Xctbc.address[COLBITS-4:0] is read-only zero (WARL). */
+#define XCTBC_ADDR_ZERO_MASK MAKE_64BIT_MASK(0, CAP_XYP_COLBITS - 3)
+
+static cap_register_t xctbc_legalize(cap_register_t cap)
+{
+    target_ulong addr = cap_get_cursor(&cap);
+    if (addr & XCTBC_ADDR_ZERO_MASK) {
+        cap = cap_scaddr(addr & ~XCTBC_ADDR_ZERO_MASK, cap);
+    }
+    return cap;
+}
+
+/*
+ * A full capability write for CSRRW in capability mode, otherwise only the
+ * address is updated (as for the other capability CSRs, e.g. ddc).
+ */
+static void write_xctbc(CPURISCVState *env, riscv_csr_cap_ops *csr_cap_info,
+                        cap_register_t src, target_ulong newval, bool clen)
+{
+    cap_register_t *csr = get_cap_csr(env, csr_cap_info->reg_num);
+    cap_register_t val = clen ? src : cap_scaddr(newval, *csr);
+
+    val = xctbc_legalize(val);
+    *csr = val;
+    cheri_log_instr_changed_capreg(env, csr_cap_info->name, &val,
+                                   csr_cap_info->reg_num, LRI_CSR_ACCESS);
+}
+
+/* Integer views, only used by the debugger (instructions use csr_cap_ops). */
+static RISCVException read_xctbc_int(CPURISCVState *env, int csrno,
+                                     target_ulong *val)
+{
+    *val = cap_get_cursor(get_cap_csr(env, csrno));
+    return RISCV_EXCP_NONE;
+}
+
+static RISCVException write_xctbc_int(CPURISCVState *env, int csrno,
+                                      target_ulong val)
+{
+    cap_register_t *csr = get_cap_csr(env, csrno);
+    *csr = xctbc_legalize(cap_scaddr(val, *csr));
+    return RISCV_EXCP_NONE;
+}
+#endif
+
 riscv_csr_operations csr_ops[CSR_TABLE_SIZE] = {
     /* User Floating-Point CSRs */
     [CSR_FFLAGS]   = { "fflags",   fs,     read_fflags,  write_fflags },
@@ -4185,6 +4271,12 @@ riscv_csr_operations csr_ops[CSR_TABLE_SIZE] = {
                                                read_misa_i128                      },
     [CSR_MIDELEG]     = { "mideleg",    any,   NULL,    NULL,    rmw_mideleg       },
     [CSR_MEDELEG]     = { "medeleg",    any,   read_medeleg,     write_medeleg     },
+#ifdef TARGET_CHERI_RISCV_RVY
+    [CSR_MCTBC] = { "mctbc", xypicasso_csr, read_xctbc_int, write_xctbc_int },
+    [CSR_SCTBC] = { "sctbc", xypicasso_csr, read_xctbc_int, write_xctbc_int },
+    [CSR_VSCTBC] = { "vsctbc", xypicasso_csr, read_xctbc_int,
+                     write_xctbc_int },
+#endif
     [CSR_MIE]         = { "mie",        any,   NULL,    NULL,    rmw_mie           },
     [CSR_MTVEC]       = { "mtvec",      any,   read_mtvec,       write_mtvec       },
     [CSR_MCOUNTEREN]  = { "mcounteren", any,   read_mcounteren,  write_mcounteren  },
@@ -4674,6 +4766,13 @@ static riscv_csr_cap_ops csr_cap_ops[] = {
       CSR_OP_DIRECT_WRITE | CSR_OP_EXTENDED_REG },
     { "vstidc", CSR_VSTIDC, read_capcsr_reg, write_cap_csr_reg,
       CSR_OP_DIRECT_WRITE | CSR_OP_EXTENDED_REG },
+#ifdef TARGET_CHERI_RISCV_RVY
+    /* Xypicasso: new CLEN registers, reads always return the capability. */
+    { "mctbc", CSR_MCTBC, read_capcsr_reg, write_xctbc, CSR_OP_DIRECT_WRITE },
+    { "sctbc", CSR_SCTBC, read_capcsr_reg, write_xctbc, CSR_OP_DIRECT_WRITE },
+    { "vsctbc", CSR_VSCTBC, read_capcsr_reg, write_xctbc,
+      CSR_OP_DIRECT_WRITE },
+#endif
     { "vsepcc", CSR_VSEPCC, read_xepcc, write_xepcc,
       CSR_OP_IA_CONVERSION | CSR_OP_EXTENDED_REG | CSR_OP_IS_CODE_PTR },
     { "vsscratchc", CSR_VSSCRATCHC, read_capcsr_reg, write_cap_csr_reg,
