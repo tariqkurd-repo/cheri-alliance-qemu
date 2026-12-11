@@ -736,6 +736,9 @@ typedef enum {
     rv_op_ytyper,
     rv_op_ymoder,
     rv_op_yhir,
+    rv_op_ycolr,
+    rv_op_ycolw,
+    rv_op_yfence_rvk,
     rv_op_yseale,
     rv_op_yaddi,
     rv_op_ybndswi,
@@ -1695,6 +1698,9 @@ const rv_opcode_data opcode_data[] = {
     [rv_op_ytyper] = { "ytyper", rv_codec_r, rv_fmt_rd_rs1, NULL, 0, 0, 0 },
     [rv_op_ymoder] = { "ymoder", rv_codec_r, rv_fmt_rd_rs1, NULL, 0, 0, 0 },
     [rv_op_yhir] = { "yhir", rv_codec_r, rv_fmt_rd_rs1, NULL, 0, 0, 0 },
+    [rv_op_ycolr] = { "ycolr", rv_codec_r, rv_fmt_rd_rs1, NULL, 0, 0, 0 },
+    [rv_op_ycolw] = { "ycolw", rv_codec_r, rv_fmt_rd_rs1_rs2, NULL, 0, 0, 0 },
+    [rv_op_yfence_rvk] = { "yfence.rvk", rv_codec_r, rv_fmt_rs1, NULL, 0, 0, 0 },
     [rv_op_yseale] = { "yseale", rv_codec_r, rv_fmt_rd_rs2, NULL, 0, 0, 0 },
     [rv_op_yaddi] = { "yaddi", rv_codec_i, rv_fmt_rd_rs1_imm, NULL, 0, 0, 0 },
     [rv_op_ybndswi] = { "ybndswi", rv_codec_ybndswi, rv_fmt_rd_rs1_imm, NULL, 0, 0, 0 },
@@ -1819,6 +1825,9 @@ static const char *csr_name(int csrno)
     case 0x0782: return "mreset";
     case 0x0783: return "mipi";
     case 0x0784: return "miobase";
+    case 0x05ea: return "sctbc";
+    case 0x06ea: return "vsctbc";
+    case 0x07ea: return "mctbc";
     case 0x07a0: return "tselect";
     case 0x07a1: return "tdata1";
     case 0x07a2: return "tdata2";
@@ -1994,6 +2003,8 @@ static rv_opcode decode_cheri_rvy(rv_inst inst) {
     switch (func3) {
     case 0:
         switch (func7) {
+        /* Zyfencervk: rd/rs2 != 0 are reserved. */
+        case 0: return rd == 0 && rs2 == 0 ? rv_op_yfence_rvk : rv_op_illegal;
         case 1: return rv_op_yhiw;
         case 3: return rs2 == 0 ? rv_op_ymv : rv_op_yadd;
         case 5: return rv_op_ysh1add;
@@ -2020,6 +2031,7 @@ static rv_opcode decode_cheri_rvy(rv_inst inst) {
             return rv_op_ymodew;
         case 45: return rv_op_ysh2add_uw;
         case 53: return rv_op_ysh3add_uw;
+        case 59: return rv_op_ycolw; /* Xypicasso */
         case 61: return rv_op_ysh4add_uw;
         case 120: return rs2 == 0 ? rv_op_yamask : rv_op_illegal;
         case 122:
@@ -2032,6 +2044,7 @@ static rv_opcode decode_cheri_rvy(rv_inst inst) {
             case 5: return rv_op_ytyper;
             case 6: return rv_op_ymoder;
             case 7: return rv_op_yhir;
+            case 8: return rv_op_ycolr; /* Xypicasso */
             }
             break;
         }
