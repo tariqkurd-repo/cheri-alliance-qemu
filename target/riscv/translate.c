@@ -938,6 +938,15 @@ static bool pred_rvy(DisasContext *ctx)
 #endif
 }
 
+static bool pred_xypicasso(DisasContext *ctx)
+{
+#ifdef TARGET_CHERI_RISCV_RVY
+    return pred_rvy(ctx) && ctx->cfg_ptr->ext_xypicasso;
+#else
+    return false;
+#endif
+}
+
 static bool pred_rvy_capmode(DisasContext *ctx)
 {
     return pred_rvy(ctx) && pred_capmode(ctx);

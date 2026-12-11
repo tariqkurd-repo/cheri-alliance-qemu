@@ -733,6 +733,20 @@ TRANSLATE_INT_CAP_CAP_HELPER(yss, scss)
 
 #ifdef TARGET_CHERI_RISCV_RVY
 TRANSLATE_CAP_CAP_CAP_HELPER(yunseals, yunseals)
+
+/* Xypicasso */
+TRANSLATE_INT_CAP(ycolr)
+TRANSLATE_CAP_CAP_INT(ycolw)
+
+static bool trans_yfence_rvk(DisasContext *ctx, arg_yfence_rvk *a)
+{
+    /*
+     * Zyfencervk: QEMU performs colour checks with a direct read of the
+     * colour table for every access (no revocation memory caching), so
+     * YFENCE.RVK has no architectural effect here.
+     */
+    return true;
+}
 TRANSLATE_CAP_CAP_INT(ypermc)
 
 static bool trans_yhiw(DisasContext *ctx, arg_crr *a)

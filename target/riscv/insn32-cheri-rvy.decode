@@ -59,6 +59,9 @@ yeq             0000110 ..... ..... 000 ..... 1111011 @rcc ?pred_rvy
 yss             0001110 ..... ..... 000 ..... 1111011 @rcc ?pred_rvy
 yunseals        0000111 ..... ..... 000 ..... 1111011 @ccc ?pred_rvy
 ybld            0001111 ..... ..... 000 ..... 1111011 @ccc ?pred_rvy
+ycolw           0111011 ..... ..... 000 ..... 1111011 @ccr ?pred_xypicasso
+# Zyfencervk (provided with Xypicasso); rd/rs2 != 0 are reserved.
+yfence_rvk      0000000 00000 ..... 000 00000 1111011 @sfence_vm ?pred_xypicasso
 
 ### Two operand instructions
 yamask          1111000 00000 ..... 000 ..... 1111011 @r2 ?pred_rvy
@@ -70,6 +73,8 @@ ytagr           1111010 00100 ..... 000 ..... 1111011 @rc ?pred_rvy
 ytyper          1111010 00101 ..... 000 ..... 1111011 @rc ?pred_rvy
 ymoder          1111010 00110 ..... 000 ..... 1111011 @rc ?pred_hybrid ?pred_rvy
 yhir            1111010 00111 ..... 000 ..... 1111011 @rc ?pred_rvy
+# Codasip Xypicasso (colours), only with the xypicasso CPU property.
+ycolr           1111010 01000 ..... 000 ..... 1111011 @rc ?pred_xypicasso
 
 # YSEALE sources cs2; cs1 != 0 is reserved to decode as a future YSEAL.
 @cc_cs2 .......  ..... ..... ... ..... ....... &cc %cd cs1=%cs2

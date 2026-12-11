@@ -653,4 +653,41 @@ bool riscv_xypicasso_enabled(CPUArchState *env)
 {
     return env->xypicasso;
 }
+
+target_ulong HELPER(ycolr)(CPUArchState *env, uint32_t cs1)
+{
+    /* The tag does not affect the result. */
+    return cap_get_col(get_readonly_capreg(env, cs1));
+}
+
+/*
+ * The root-rw (infinite) capability: tagged, unsealed, base 0, top 2^XLEN
+ * and every permission that the root capability has.  The mode, address
+ * and COL are not compared (COL must be zero for YCOLW anyway).
+ */
+static bool cap_is_root_rw(CPUArchState *env, const cap_register_t *c)
+{
+    cap_register_t root;
+    set_max_perms_capability(env, &root, 0);
+    return c->cr_tag && cap_is_unsealed(c) && cap_get_base(c) == 0 &&
+           cap_get_top_full(c) == CAP_MAX_TOP &&
+           cap_get_all_perms(c) == cap_get_all_perms(&root);
+}
+
+void HELPER(ycolw)(CPUArchState *env, uint32_t cd, uint32_t cs1,
+                   target_ulong rs2)
+{
+    const cap_register_t *src = get_readonly_capreg(env, cs1);
+    cap_register_t result = *src;
+    bool high_bits = (rs2 >> CAP_XYP_COLBITS) != 0;
+
+    if (!cap_is_unsealed(src) || !cap_check_integrity(env, src) ||
+        cap_get_col(src) != 0 || (high_bits && !cap_is_root_rw(env, src))) {
+        /* Invalid result, no exception; the COL field is left unchanged. */
+        result.cr_tag = false;
+    } else {
+        cap_set_col(&result, rs2 & MAKE_64BIT_MASK(0, CAP_XYP_COLBITS));
+    }
+    update_capreg(env, cd, &result);
+}
 #endif
