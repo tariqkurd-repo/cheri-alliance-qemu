@@ -171,14 +171,26 @@ static bool trans_hsv_d(DisasContext *ctx, arg_hsv_d *a)
 }
 
 #ifndef CONFIG_USER_ONLY
+/*
+ * HLVX needs execute permission in the PTE (done by the helper), but under
+ * CHERI it is authorised like any other load: rs1 in capability mode, DDC in
+ * integer pointer mode, and the authorising capability must grant R. The
+ * load check also performs the Xypicasso colour check (against vsctbc for a
+ * V=1 access), so HLVX is colour checked like HLV.
+ */
 static bool do_hlvx(DisasContext *ctx, arg_r2 *a,
-                    void (*func)(TCGv, TCGv_env, TCGv))
+                    void (*func)(TCGv, TCGv_env, TCGv), MemOp mop)
 {
     if (check_access(ctx)) {
+        int mem_idx = ctx->mem_idx | TB_FLAGS_PRIV_HYP_ACCESS_MASK;
         TCGv dest = dest_gpr(ctx, a->rd);
-        TCGv addr = get_gpr(ctx, a->rs1, EXT_NONE);
-        func(dest, cpu_env, addr);
+        gen_xyp_set_mmu_idx(ctx, mem_idx);
+        TCGv_cap_checked_ptr addr =
+            get_capmode_dependent_load_addr(ctx, a->rs1, 0, mop);
+        func(dest, cpu_env, (TCGv)addr);
+        gen_xyp_set_mmu_idx(ctx, -1);
         gen_set_gpr(ctx, a->rd, dest);
+        tcg_temp_free_cap_checked(addr);
     }
     return true;
 }
@@ -188,7 +200,7 @@ static bool trans_hlvx_hu(DisasContext *ctx, arg_hlvx_hu *a)
 {
     REQUIRE_EXT(ctx, RVH);
 #ifndef CONFIG_USER_ONLY
-    return do_hlvx(ctx, a, gen_helper_hyp_hlvx_hu);
+    return do_hlvx(ctx, a, gen_helper_hyp_hlvx_hu, MO_TEUW);
 #else
     return false;
 #endif
@@ -198,7 +210,7 @@ static bool trans_hlvx_wu(DisasContext *ctx, arg_hlvx_wu *a)
 {
     REQUIRE_EXT(ctx, RVH);
 #ifndef CONFIG_USER_ONLY
-    return do_hlvx(ctx, a, gen_helper_hyp_hlvx_wu);
+    return do_hlvx(ctx, a, gen_helper_hyp_hlvx_wu, MO_TEUL);
 #else
     return false;
 #endif

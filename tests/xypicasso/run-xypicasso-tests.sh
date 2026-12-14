@@ -43,6 +43,7 @@ run() {
 
 build test-xypicasso
 build test-xypicasso-off
+build test-xypicasso-hlvx
 
 run test-xypicasso 0 -cpu rv64,xypicasso=on
 # Without the property the first Xypicasso instruction is illegal; the
@@ -50,5 +51,6 @@ run test-xypicasso 0 -cpu rv64,xypicasso=on
 run test-xypicasso 1 -cpu rv64
 run test-xypicasso-off 0 -cpu rv64
 run test-xypicasso-off 1 -cpu rv64,xypicasso=on
+run test-xypicasso-hlvx 0 -cpu rv64,h=true,xypicasso=on
 
 echo "All Xypicasso tests passed"

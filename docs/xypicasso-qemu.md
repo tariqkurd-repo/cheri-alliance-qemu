@@ -121,7 +121,7 @@ authorising capability has a non-zero COL.
 
 1. Xctbc is selected by the effective V of the access:
    * V=1 when executing with V=1.
-   * V=1 for HLV/HSV.
+   * V=1 for HLV/HLVX/HSV.
    * V=1 for M-mode accesses with MPRV=1, MPV=1 and MPP≠M.
    * Otherwise V=0.
 
@@ -161,7 +161,7 @@ not reported to TCG plugins as an explicit access.
 ### Where the check is applied
 
 * **Loads, stores, AMOs and LR/SC authorised by a capability** (capability
-  mode, LY/SY, LR.Y/SC.Y/AMOSWAP.Y, FP, and HLV/HSV in capability mode).
+  mode, LY/SY, LR.Y/SC.Y/AMOSWAP.Y, FP, and HLV/HLVX/HSV in capability mode).
   These all go through `cap_check_common_reg()`, which calls the check under
   `TARGET_CHERI_RISCV_RVY` only. The check sits after the bounds check and
   before the alignment check. A load reports 26; a store or AMO (anything
@@ -174,7 +174,7 @@ not reported to TCG plugins as an explicit access.
   before.
 * **CBO.CLEAN, CBO.FLUSH, CBO.INVAL and CBO.ZERO**, in their `*_cap`
   helpers, after the CHERI checks. They always report 27.
-* **HLV/HSV.** The translator stores the HLV/HSV mmu_idx in
+* **HLV/HLVX/HSV.** The translator stores the HLV/HSV mmu_idx in
   `env->xyp_mmu_idx` around the access, so that the check uses `vsctbc` and
   the guest translation. `riscv_cpu_do_interrupt()` resets it, in case the
   access traps. This store is only emitted when the property is on.
@@ -183,9 +183,6 @@ not reported to TCG plugins as an explicit access.
 
 ### Not colour checked
 
-* **HLVX.** It is implemented by a helper on an integer address, with no
-  CHERI authorisation in this QEMU, so there is no authorising capability to
-  take a colour from.
 * **Instruction fetch.** The profile leaves PCC colour checks to the future.
 * **Vector loads and stores** were not reviewed or tested. They are colour
   checked only if they go through `cap_check_common_reg()`.
