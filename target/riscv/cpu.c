@@ -1492,7 +1492,11 @@ static void riscv_isa_string_ext(RISCVCPU *cpu, char **isa_str, int max_str_len)
         {"zyhybrid", cpu->cfg.ext_zyhybrid},
         {"zypurecap", cpu->cfg.ext_cheri},
         {"zylg", cpu->cfg.ext_zylg },
+        /* Xypicasso requires Zyfencervk (YFENCE.RVK) */
+        {"zyfencervk", cpu->cfg.ext_xypicasso},
         {"svyrg", cpu->cfg.ext_svyrg},
+        /* Custom (X) extensions come after the standard ones */
+        {"xypicasso", cpu->cfg.ext_xypicasso},
 #elif defined(TARGET_CHERI_RISCV_STD_093)
         {"zcherihybrid", cpu->cfg.ext_zyhybrid},
         {"zcheripurecap", cpu->cfg.ext_cheri},
