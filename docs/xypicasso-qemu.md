@@ -230,15 +230,13 @@ integrity checks already required it to be zero in both operands.
 4. **The colour table read uses a byte access**, at the colour enable byte
    address. An access fault therefore reports that byte address, as the
    fault table requires.
-5. **SC, a pre-existing QEMU bug, not changed.** The integer `sc.w`/`sc.d`
-   are authorised with the *load* check: `gen_sc()` uses
-   `get_capmode_dependent_load_addr()`. This means:
-   * Their CHERI faults are load-classified (33, not 34).
-   * Their colour faults are 26, not 27.
-
-   Fixing it would change behaviour with the extension off, so it was left
-   alone; the smoke test records the current behaviour. Also, SC.Y with no
-   matching reservation performs no checks at all, so it never colour faults.
+5. **SC is checked as a store.** The base QEMU authorised the integer
+   `sc.w`/`sc.d` with the *load* check (`gen_sc()` used
+   `get_capmode_dependent_load_addr()`), so their CHERI faults were 33 and
+   their colour faults 26. That is fixed separately (commit "target/riscv:
+   check SC.W/SC.D as stores, not loads", also on the fork branch
+   user/tariq.kurd/sc-store-checks), so SC now gives 34 / 27. SC.Y performs
+   its checks before the reservation compare, so it colour faults (27) too.
 6. **Writes to capability CSRs in integer mode** write only the address,
    following the existing `ddc` behaviour. This QEMU's CSR helper cannot
    tell CSRRW apart from CSRRS/CSRRC in the write callback.

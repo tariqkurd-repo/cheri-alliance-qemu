@@ -158,21 +158,14 @@ _start:
     ARM
     amoadd.d t1, t1, (a4)
     EXPECT_TRAP CAUSE_STORE_COLOUR, CTAB_BASE + 1
-    /*
-     * 15: LR -> 26.  SC should be 27, but this QEMU authorises the integer
-     * SC with the *load* check (gen_sc() uses
-     * get_capmode_dependent_load_addr(), so even its CHERI faults are load
-     * faults), so the colour fault is reported as 26 too.  Pre-existing
-     * bug, deliberately not changed (see docs/xypicasso-qemu.md).
-     */
+    /* 15: LR -> 26, SC (a store) -> 27 */
     li   s10, 15
     ARM
     lr.d t1, (a4)
     EXPECT_TRAP CAUSE_LOAD_COLOUR, CTAB_BASE + 1
     ARM
     sc.d t1, t1, (a4)
-    EXPECT_TRAP CAUSE_LOAD_COLOUR, CTAB_BASE + 1
-    /* (SC.Y without a matching reservation does no checks at all.) */
+    EXPECT_TRAP CAUSE_STORE_COLOUR, CTAB_BASE + 1
     /* 16: CBO.ZERO and CBO.CLEAN -> 27 */
     li   s10, 16
     ARM
